@@ -1,0 +1,30 @@
+{
+  "name": "@leoncode-assist/action",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GitHub Action for AI-assisted pull request reviews through a GitHub App identity.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/index.js",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "npm run check && npm test && npm run build"
+  },
+  "keywords": [
+    "github-action",
+    "pull-request",
+    "code-review",
+    "ai"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@actions/core": "^3.0.1",
+    "@actions/github": "^9.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.10",
+    "esbuild": "^0.25.6",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

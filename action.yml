@@ -1,0 +1,67 @@
+name: leoncode-assist PR review
+description: Review pull requests with an AI model and submit GitHub App-authored review comments.
+author: leoncode-assist
+
+inputs:
+  github_token:
+    description: GitHub App installation token used to read the PR and submit the review.
+    required: true
+  api_key:
+    description: OmniRoute-compatible API key.
+    required: true
+  base_url:
+    description: OmniRoute base URL or full endpoint, for example https://api.example.com/v1/responses.
+    required: true
+  model:
+    description: Model ID to use through OmniRoute.
+    required: true
+  api_mode:
+    description: auto, responses, or chat_completions.
+    required: false
+    default: auto
+  context_mode:
+    description: diff, smart, or full.
+    required: false
+    default: smart
+  request_changes_threshold:
+    description: Minimum severity that submits REQUEST_CHANGES.
+    required: false
+    default: high
+  approve_on_no_findings:
+    description: Submit APPROVE when no actionable findings are returned.
+    required: false
+    default: "true"
+  max_files:
+    description: Maximum changed files to include.
+    required: false
+    default: "50"
+  max_context_files:
+    description: Maximum additional context file sections to include.
+    required: false
+    default: "60"
+  max_patch_bytes:
+    description: Maximum total patch bytes sent to the model.
+    required: false
+    default: "180000"
+  max_context_bytes:
+    description: Maximum total file-content bytes sent to the model.
+    required: false
+    default: "420000"
+  exclude_patterns:
+    description: Comma or newline separated glob patterns to exclude.
+    required: false
+    default: "**/*.lock,package-lock.json,pnpm-lock.yaml,yarn.lock,Cargo.lock,Gemfile.lock,composer.lock,**/*.min.js,**/*.min.css,node_modules/**,vendor/**,dist/**,build/**,coverage/**,.next/**,.nuxt/**,target/**,**/*.png,**/*.jpg,**/*.jpeg,**/*.gif,**/*.webp,**/*.pdf,**/*.zip,**/*.gz,**/*.tar,**/*.tgz"
+  custom_instructions:
+    description: Repository-specific review instructions.
+    required: false
+    default: ""
+
+outputs:
+  finding_count:
+    description: Number of validated findings.
+  review_event:
+    description: Submitted review event.
+
+runs:
+  using: node24
+  main: dist/index.js

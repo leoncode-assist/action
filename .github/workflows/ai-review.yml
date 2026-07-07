@@ -1,0 +1,166 @@
+name: AI code review
+
+on:
+  workflow_call:
+    inputs:
+      app_client_id:
+        description: GitHub App client ID for leoncode-assist.
+        required: true
+        type: string
+      base_url:
+        description: OmniRoute base URL or full endpoint, for example https://api.example.com/v1/responses.
+        required: true
+        type: string
+      model:
+        description: Model ID or comma/newline separated model IDs to use through OmniRoute.
+        required: true
+        type: string
+      api_mode:
+        description: auto, responses, or chat_completions.
+        required: false
+        default: auto
+        type: string
+      context_mode:
+        description: diff, smart, or full.
+        required: false
+        default: smart
+        type: string
+      request_changes_threshold:
+        description: Minimum severity that submits REQUEST_CHANGES.
+        required: false
+        default: high
+        type: string
+      approve_on_no_findings:
+        description: Submit APPROVE when no actionable findings are returned.
+        required: false
+        default: true
+        type: boolean
+      max_files:
+        description: Maximum changed files to include.
+        required: false
+        default: 50
+        type: number
+      max_context_files:
+        description: Maximum additional context file sections to include.
+        required: false
+        default: 60
+        type: number
+      max_patch_bytes:
+        description: Maximum total patch bytes sent to the model.
+        required: false
+        default: 180000
+        type: number
+      max_context_bytes:
+        description: Maximum total file-content bytes sent to the model.
+        required: false
+        default: 420000
+        type: number
+      exclude_patterns:
+        description: Comma or newline separated glob patterns to exclude.
+        required: false
+        default: "**/*.lock,package-lock.json,pnpm-lock.yaml,yarn.lock,Cargo.lock,Gemfile.lock,composer.lock,**/*.min.js,**/*.min.css,node_modules/**,vendor/**,dist/**,build/**,coverage/**,.next/**,.nuxt/**,target/**,**/*.png,**/*.jpg,**/*.jpeg,**/*.gif,**/*.webp,**/*.pdf,**/*.zip,**/*.gz,**/*.tar,**/*.tgz"
+        type: string
+      custom_instructions:
+        description: Repository-specific review instructions.
+        required: false
+        default: ""
+        type: string
+    secrets:
+      LEONCODE_ASSIST_APP_PRIVATE_KEY:
+        description: GitHub App private key.
+        required: true
+      OMNIROUTE_API_KEY:
+        description: OmniRoute API key.
+        required: true
+    outputs:
+      finding_count:
+        description: Number of validated findings.
+        value: ${{ jobs.review.outputs.finding_count }}
+      review_event:
+        description: Submitted review event.
+        value: ${{ jobs.review.outputs.review_event }}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  prepare:
+    name: Prepare model matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      models: ${{ steps.models.outputs.models }}
+      model_count: ${{ steps.models.outputs.model_count }}
+    steps:
+      - name: Parse models
+        id: models
+        shell: bash
+        env:
+          INPUT_MODEL: ${{ inputs.model }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const raw = String(process.env.INPUT_MODEL || "");
+          const models = Array.from(new Set(raw.split(/[,\n]+/).map((model) => model.trim()).filter(Boolean)));
+          if (models.length === 0) {
+            throw new Error("Input 'model' must contain at least one model ID.");
+          }
+          const output = [
+            `models=${JSON.stringify(models)}`,
+            `model_count=${models.length}`,
+          ].join("\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
+          console.log(`Model matrix: ${models.join(", ")}`);
+          NODE
+
+  review:
+    name: Review pull request (${{ matrix.model }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJson(needs.prepare.outputs.models) }}
+    outputs:
+      finding_count: ${{ steps.review.outputs.finding_count }}
+      review_event: ${{ steps.review.outputs.review_event }}
+    steps:
+      - name: Create leoncode-assist token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ inputs.app_client_id }}
+          private-key: ${{ secrets.LEONCODE_ASSIST_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+          permission-pull-requests: write
+
+      - name: Checkout leoncode-assist action
+        uses: actions/checkout@v6
+        with:
+          repository: leoncode-assist/action
+          ref: ${{ github.workflow_sha }}
+          path: .leoncode-assist-action
+          persist-credentials: false
+
+      - name: AI review
+        id: review
+        uses: ./.leoncode-assist-action
+        with:
+          github_token: ${{ steps.app-token.outputs.token }}
+          api_key: ${{ secrets.OMNIROUTE_API_KEY }}
+          base_url: ${{ inputs.base_url }}
+          model: ${{ matrix.model }}
+          api_mode: ${{ inputs.api_mode }}
+          context_mode: ${{ inputs.context_mode }}
+          request_changes_threshold: ${{ inputs.request_changes_threshold }}
+          approve_on_no_findings: ${{ inputs.approve_on_no_findings }}
+          max_files: ${{ inputs.max_files }}
+          max_context_files: ${{ inputs.max_context_files }}
+          max_patch_bytes: ${{ inputs.max_patch_bytes }}
+          max_context_bytes: ${{ inputs.max_context_bytes }}
+          exclude_patterns: ${{ inputs.exclude_patterns }}
+          custom_instructions: ${{ inputs.custom_instructions }}
