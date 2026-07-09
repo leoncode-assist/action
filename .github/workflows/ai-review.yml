@@ -141,8 +141,8 @@ jobs:
       - name: Checkout leoncode-assist action
         uses: actions/checkout@v6
         with:
-          repository: leoncode-assist/action
-          ref: ${{ github.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: .leoncode-assist-action
           persist-credentials: false
 
