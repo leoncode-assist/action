@@ -125,7 +125,8 @@ jobs:
             const key = `${model}:${reasoning_effort}`;
             if (seen.has(key)) continue;
             seen.add(key);
-            specs.push({ model, reasoning_effort });
+            const label = reasoning_effort ? `${model} (${reasoning_effort})` : model;
+            specs.push({ model, reasoning_effort, label });
           }
           const models = specs;
           if (models.length === 0) {
@@ -140,7 +141,7 @@ jobs:
           NODE
 
   review:
-    name: Review pull request (${{ matrix.model.model }}${{ matrix.model.reasoning_effort && format(' / {0}', matrix.model.reasoning_effort) || '' }})
+    name: ${{ matrix.model.label }}
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 15
