@@ -12,8 +12,13 @@ on:
         required: true
         type: string
       model:
-        description: Model ID or comma/newline separated model IDs to use through OmniRoute.
+        description: Model ID or comma/newline separated model specs. Supports model(reasoning), for example gpt-5.5(medium),deepseek-v4-pro(high).
         required: true
+        type: string
+      reasoning_effort:
+        description: Default reasoning effort for model entries without an inline value. Supported values are minimal, low, medium, and high.
+        required: false
+        default: ""
         type: string
       api_mode:
         description: auto, responses, or chat_completions.
@@ -98,11 +103,31 @@ jobs:
         shell: bash
         env:
           INPUT_MODEL: ${{ inputs.model }}
+          INPUT_REASONING_EFFORT: ${{ inputs.reasoning_effort }}
         run: |
           node <<'NODE'
           const fs = require("node:fs");
           const raw = String(process.env.INPUT_MODEL || "");
-          const models = Array.from(new Set(raw.split(/[,\n]+/).map((model) => model.trim()).filter(Boolean)));
+          const defaultEffort = String(process.env.INPUT_REASONING_EFFORT || "").trim().toLowerCase();
+          const allowedEfforts = new Set(["minimal", "low", "medium", "high"]);
+          const normalizeEffort = (value) => allowedEfforts.has(String(value || "").trim().toLowerCase())
+            ? String(value || "").trim().toLowerCase()
+            : "";
+          const specs = [];
+          const seen = new Set();
+          for (const rawItem of raw.split(/[,\n]+/)) {
+            const item = rawItem.trim();
+            if (!item) continue;
+            const match = /^(.+?)\((minimal|low|medium|high)\)$/.exec(item);
+            const model = (match ? match[1] : item).trim();
+            const reasoning_effort = normalizeEffort(match ? match[2] : defaultEffort);
+            if (!model) continue;
+            const key = `${model}:${reasoning_effort}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            specs.push({ model, reasoning_effort });
+          }
+          const models = specs;
           if (models.length === 0) {
             throw new Error("Input 'model' must contain at least one model ID.");
           }
@@ -111,11 +136,11 @@ jobs:
             `model_count=${models.length}`,
           ].join("\n");
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
-          console.log(`Model matrix: ${models.join(", ")}`);
+          console.log(`Model matrix: ${models.map((spec) => spec.reasoning_effort ? `${spec.model}(${spec.reasoning_effort})` : spec.model).join(", ")}`);
           NODE
 
   review:
-    name: Review pull request (${{ matrix.model }})
+    name: Review pull request (${{ matrix.model.model }}${{ matrix.model.reasoning_effort && format(' / {0}', matrix.model.reasoning_effort) || '' }})
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -153,7 +178,8 @@ jobs:
           github_token: ${{ steps.app-token.outputs.token }}
           api_key: ${{ secrets.OMNIROUTE_API_KEY }}
           base_url: ${{ inputs.base_url }}
-          model: ${{ matrix.model }}
+          model: ${{ matrix.model.model }}
+          reasoning_effort: ${{ matrix.model.reasoning_effort }}
           api_mode: ${{ inputs.api_mode }}
           context_mode: ${{ inputs.context_mode }}
           request_changes_threshold: ${{ inputs.request_changes_threshold }}

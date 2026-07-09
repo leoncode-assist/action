@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeEndpoint, parseJson } from "../src/model";
+import { buildModelPayload, normalizeEndpoint, parseJson } from "../src/model";
 
 describe("normalizeEndpoint", () => {
   it("defaults a base URL to the Responses API", () => {
@@ -33,5 +33,19 @@ describe("parseJson", () => {
 
   it("extracts the first JSON object from surrounding text", () => {
     expect(parseJson("Here: {\"summary\":\"ok\",\"findings\":[]}")).toEqual({ summary: "ok", findings: [] });
+  });
+});
+
+describe("buildModelPayload", () => {
+  it("adds Responses API reasoning effort when configured", () => {
+    expect(buildModelPayload("responses", "gpt-5.5", "{}", "plain", "medium")).toMatchObject({
+      reasoning: { effort: "medium" },
+    });
+  });
+
+  it("adds chat completions reasoning effort when configured", () => {
+    expect(buildModelPayload("chat_completions", "deepseek-v4-pro", "{}", "plain", "high")).toMatchObject({
+      reasoning_effort: "high",
+    });
   });
 });

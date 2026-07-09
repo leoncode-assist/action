@@ -152,12 +152,14 @@ export async function run(): Promise<void> {
 
   const normalized = normalizeEndpoint(config.baseUrl, config.apiMode);
   core.info(`Using ${normalized.mode} endpoint: ${redactUrl(normalized.endpoint)}`);
+  if (config.reasoningEffort) core.info(`Using reasoning effort: ${config.reasoningEffort}`);
   core.info(`Review context: ${contextStats.context_files} file section(s), ${contextStats.context_bytes} bytes, ${usedPatchBytes} patch bytes.`);
 
   const aiResult = await callModelWithFallbacks({
     normalized,
     apiKey: config.apiKey,
     model: config.model,
+    reasoningEffort: config.reasoningEffort,
     input: reviewInput,
   });
 

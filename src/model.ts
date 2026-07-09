@@ -1,4 +1,4 @@
-import type { ApiMode, EndpointMode, ReviewFinding } from "./types";
+import type { ApiMode, EndpointMode, ReasoningEffort, ReviewFinding } from "./types";
 import { truncate } from "./utils";
 
 export interface NormalizedEndpoint {
@@ -39,6 +39,7 @@ export async function callModelWithFallbacks(args: {
   normalized: NormalizedEndpoint;
   apiKey: string;
   model: string;
+  reasoningEffort?: ReasoningEffort | "";
   input: string;
 }): Promise<ModelCallResult> {
   const endpoints = [args.normalized];
@@ -68,6 +69,7 @@ export async function callModel(args: {
   endpoint: NormalizedEndpoint;
   apiKey: string;
   model: string;
+  reasoningEffort?: ReasoningEffort | "";
   input: string;
   format: ModelCallResult["format"];
 }): Promise<string> {
@@ -81,7 +83,7 @@ export async function callModel(args: {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify(buildModelPayload(args.endpoint.mode, args.model, args.input, args.format)),
+      body: JSON.stringify(buildModelPayload(args.endpoint.mode, args.model, args.input, args.format, args.reasoningEffort || "")),
       signal: controller.signal,
     });
     const responseText = await response.text();
@@ -100,7 +102,13 @@ export async function callModel(args: {
   }
 }
 
-export function buildModelPayload(mode: EndpointMode, model: string, input: string, format: ModelCallResult["format"]): Record<string, unknown> {
+export function buildModelPayload(
+  mode: EndpointMode,
+  model: string,
+  input: string,
+  format: ModelCallResult["format"],
+  reasoningEffort: ReasoningEffort | "" = "",
+): Record<string, unknown> {
   if (mode === "responses") {
     const payload: Record<string, unknown> = {
       model,
@@ -113,6 +121,7 @@ export function buildModelPayload(mode: EndpointMode, model: string, input: stri
       ],
       max_output_tokens: 12000,
     };
+    if (reasoningEffort) payload.reasoning = { effort: reasoningEffort };
     if (format === "schema") {
       payload.text = {
         format: {
@@ -136,6 +145,7 @@ export function buildModelPayload(mode: EndpointMode, model: string, input: stri
     ],
     max_tokens: 12000,
   };
+  if (reasoningEffort) payload.reasoning_effort = reasoningEffort;
   if (format === "schema") {
     payload.response_format = {
       type: "json_schema",

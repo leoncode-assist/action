@@ -24,7 +24,7 @@ jobs:
     with:
       app_client_id: ${{ vars.LEONCODE_ASSIST_APP_CLIENT_ID }}
       base_url: ${{ vars.OMNIROUTE_BASE_URL }}
-      model: ${{ vars.OMNIROUTE_MODEL }}
+      model: gpt-5.5(medium),deepseek-v4-pro(high)
       context_mode: smart
       request_changes_threshold: high
       approve_on_no_findings: true
@@ -63,3 +63,20 @@ npm run verify
 ```
 
 `dist/index.js` wird gebündelt committed, damit Ziel-Repositories die Action ohne Installationsschritt ausführen können.
+
+## Mehrere Modelle
+
+`model` akzeptiert Komma- oder Zeilen-getrennte Modellangaben. Jede Angabe läuft als eigener Matrix-Job und schreibt einen eigenen Review:
+
+```yaml
+with:
+  model: gpt-5.5(medium),deepseek-v4-pro(high)
+```
+
+Das Reasoning-Level kann pro Modell in Klammern angegeben werden: `minimal`, `low`, `medium` oder `high`. Alternativ kannst du einen Default für alle Modelle ohne Klammer setzen:
+
+```yaml
+with:
+  model: gpt-5.5,deepseek-v4-pro(high)
+  reasoning_effort: medium
+```

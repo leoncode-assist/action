@@ -2,6 +2,7 @@ export type ApiMode = "auto" | "responses" | "chat_completions";
 export type EndpointMode = "responses" | "chat_completions";
 export type ContextMode = "diff" | "smart" | "full";
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
 export type Category = "bug" | "security" | "performance" | "logic_gap" | "test_gap" | "maintainability";
 export type Confidence = "high" | "medium" | "low";
 export type ReviewEvent = "APPROVE" | "COMMENT" | "REQUEST_CHANGES" | "SKIPPED";
@@ -11,6 +12,7 @@ export interface ReviewConfig {
   apiKey: string;
   baseUrl: string;
   model: string;
+  reasoningEffort: ReasoningEffort | "";
   apiMode: ApiMode;
   contextMode: ContextMode;
   requestChangesThreshold: Severity;

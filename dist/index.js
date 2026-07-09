@@ -24094,12 +24094,14 @@ function resolveImport(fromPath, importPath, knownPaths) {
 var apiModes = ["auto", "responses", "chat_completions"];
 var contextModes = ["diff", "smart", "full"];
 var severities = ["critical", "high", "medium", "low", "info"];
+var reasoningEfforts = ["minimal", "low", "medium", "high"];
 function getActionConfig() {
   return {
     githubToken: requiredInput("github_token"),
     apiKey: requiredInput("api_key"),
     baseUrl: requiredInput("base_url"),
     model: requiredInput("model"),
+    reasoningEffort: optionalEnumInput("reasoning_effort", reasoningEfforts),
     apiMode: enumInput("api_mode", apiModes, "auto"),
     contextMode: enumInput("context_mode", contextModes, "smart"),
     requestChangesThreshold: enumInput("request_changes_threshold", severities, "high"),
@@ -24130,6 +24132,10 @@ function positiveIntInput(name, fallback) {
 function enumInput(name, allowed, fallback) {
   const value = (getInput(name) || fallback).trim().toLowerCase();
   return allowed.includes(value) ? value : fallback;
+}
+function optionalEnumInput(name, allowed) {
+  const value = getInput(name).trim().toLowerCase();
+  return allowed.includes(value) ? value : "";
 }
 function parsePatterns(value) {
   return String(value).split(/[\n,]+/).map((pattern) => pattern.trim()).filter(Boolean);
@@ -24285,7 +24291,7 @@ async function callModel(args) {
         "Content-Type": "application/json",
         Accept: "application/json"
       },
-      body: JSON.stringify(buildModelPayload(args.endpoint.mode, args.model, args.input, args.format)),
+      body: JSON.stringify(buildModelPayload(args.endpoint.mode, args.model, args.input, args.format, args.reasoningEffort || "")),
       signal: controller.signal
     });
     const responseText = await response.text();
@@ -24301,7 +24307,7 @@ async function callModel(args) {
     clearTimeout(timeout);
   }
 }
-function buildModelPayload(mode, model, input, format) {
+function buildModelPayload(mode, model, input, format, reasoningEffort = "") {
   if (mode === "responses") {
     const payload2 = {
       model,
@@ -24314,6 +24320,7 @@ function buildModelPayload(mode, model, input, format) {
       ],
       max_output_tokens: 12e3
     };
+    if (reasoningEffort) payload2.reasoning = { effort: reasoningEffort };
     if (format === "schema") {
       payload2.text = {
         format: {
@@ -24336,6 +24343,7 @@ function buildModelPayload(mode, model, input, format) {
     ],
     max_tokens: 12e3
   };
+  if (reasoningEffort) payload.reasoning_effort = reasoningEffort;
   if (format === "schema") {
     payload.response_format = {
       type: "json_schema",
@@ -24800,11 +24808,13 @@ async function run() {
   });
   const normalized = normalizeEndpoint(config.baseUrl, config.apiMode);
   info(`Using ${normalized.mode} endpoint: ${redactUrl(normalized.endpoint)}`);
+  if (config.reasoningEffort) info(`Using reasoning effort: ${config.reasoningEffort}`);
   info(`Review context: ${contextStats.context_files} file section(s), ${contextStats.context_bytes} bytes, ${usedPatchBytes} patch bytes.`);
   const aiResult = await callModelWithFallbacks({
     normalized,
     apiKey: config.apiKey,
     model: config.model,
+    reasoningEffort: config.reasoningEffort,
     input: reviewInput
   });
   const review = normalizeReview(parseJson(aiResult.text));

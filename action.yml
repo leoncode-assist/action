@@ -15,6 +15,10 @@ inputs:
   model:
     description: Model ID to use through OmniRoute.
     required: true
+  reasoning_effort:
+    description: Optional reasoning effort for this model. Supported values are minimal, low, medium, and high.
+    required: false
+    default: ""
   api_mode:
     description: auto, responses, or chat_completions.
     required: false
