@@ -165,7 +165,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Checkout leoncode-assist action
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
